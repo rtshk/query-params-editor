@@ -11,5 +11,15 @@ export default defineConfig({
       },
     }),
     tailwindcss(),
-  ],
+  ], build: {
+    rollupOptions: {
+      input: {
+        popup: "index.html",
+        content: "src/content.ts"
+      },
+      output: {
+        entryFileNames: "[name].js"
+      }
+    }
+  }
 })

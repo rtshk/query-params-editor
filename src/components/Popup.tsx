@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
 
-/**
- * A single query param
- */
 type QueryParam = {
   key: string;
   value: string;
@@ -10,8 +7,9 @@ type QueryParam = {
 
 function Popup() {
   const [params, setParams] = useState<QueryParam[]>([]);
-  const [baseUrl, setBaseUrl] = useState<string>("");
+  const [baseUrl, setBaseUrl] = useState("");
 
+  // Load current tab URL
   useEffect(() => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs[0];
@@ -30,29 +28,45 @@ function Popup() {
     });
   }, []);
 
+  // Build URL from params
+  const buildUrl = (list: QueryParam[]) => {
+    const sp = new URLSearchParams();
+
+    list.forEach(({ key, value }) => {
+      if (key.trim()) sp.set(key, value);
+    });
+
+    return sp.toString()
+      ? `${baseUrl}?${sp.toString()}`
+      : baseUrl;
+  };
+
+  // Live update (no reload)
   const updateParam = (index: number, key: string, value: string) => {
     const copy = [...params];
     copy[index] = { key, value };
     setParams(copy);
+
+    const newUrl = buildUrl(copy);
+
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs[0];
+      if (!tab?.id) return;
+
+      chrome.tabs.sendMessage(tab.id, {
+        type: "LIVE_UPDATE_URL",
+        url: newUrl
+      });
+    });
   };
 
   const addParam = () => {
     setParams([...params, { key: "", value: "" }]);
   };
 
+  // Full reload
   const applyChanges = () => {
-    const searchParams = new URLSearchParams();
-
-    params.forEach(({ key, value }) => {
-      if (key.trim()) {
-        searchParams.set(key, value);
-      }
-    });
-
-    const newUrl =
-      searchParams.toString().length > 0
-        ? `${baseUrl}?${searchParams.toString()}`
-        : baseUrl;
+    const newUrl = buildUrl(params);
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const tab = tabs[0];
@@ -65,13 +79,15 @@ function Popup() {
   return (
     <div className="w-[340px] p-4 bg-gray-50 text-gray-800">
       <h2 className="text-lg font-semibold mb-1">Query Parameters</h2>
-      <p className="text-xs text-gray-500 mb-4 truncate">{baseUrl}</p>
+      <p className="text-xs text-gray-500 mb-4 truncate">
+        {baseUrl}
+      </p>
 
       <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
         {params.map((param, i) => (
           <div key={i} className="flex gap-2">
             <input
-              className="flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-w-0 flex-1 truncate rounded-md border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               placeholder="key"
               value={param.key}
               onChange={(e) =>
@@ -79,7 +95,7 @@ function Popup() {
               }
             />
             <input
-              className="flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-w-0 flex-1 truncate rounded-md border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               placeholder="value"
               value={param.value}
               onChange={(e) =>
