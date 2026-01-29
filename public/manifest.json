@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Query Params Editor",
+  "version": "1.0",
+  "description": "Edit URL query parameters easily",
+  "permissions": ["tabs"],
+  "action": {
+    "default_popup": "index.html"
+  }
+}
